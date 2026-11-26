@@ -2,14 +2,36 @@
 import ExcelJS from "exceljs";
 
 const COLUMNS = [
-  { key:"nama", header:"Nama Produk", width:20 },
-  { key:"harga_jual", header:"Harga Jual (Rp/unit)", width:22 },
-  { key:"biaya_material", header:"Biaya Material (Rp/unit)", width:26 },
-  { key:"biaya_tk", header:"Biaya TK Reguler (Rp/unit)", width:26 },
-  { key:"waktu_jam", header:"Waktu Produksi (jam/unit)", width:26 },
-  { key:"ongkir_ekspres", header:"Ongkir Ekspres (Rp/unit)", width:24 },
-  { key:"penalti_backorder", header:"Penalti Backorder (Rp/unit)", width:26 },
-  { key:"lead_time", header:"Lead Time (hari)", width:18 },
+  { key:"nama", header:"Nama Produk", width:20,
+    desc:"Nama produk yang Anda jual. Tulis konsisten, karena nama ini yang muncul di laporan dan grafik." },
+  { key:"harga_jual", header:"Harga Jual (Rp/unit)", width:22,
+    desc:"Harga satu unit produk ke pelanggan. Isi angka saja, tanpa titik atau 'Rp'." },
+  { key:"biaya_material", header:"Biaya Material (Rp/unit)", width:26,
+    desc:"Biaya bahan baku untuk membuat satu unit, misalnya kain, benang, dan isian." },
+  { key:"biaya_tk", header:"Biaya TK Reguler (Rp/unit)", width:26,
+    desc:"Upah tenaga kerja per unit pada jam kerja normal (reguler). Kerja lembur dihitung terpisah di Parameter UMKM." },
+  { key:"waktu_jam", header:"Waktu Produksi (jam/unit)", width:26,
+    desc:"Lama mengerjakan satu unit. Dipakai untuk menghitung berapa unit yang muat dalam kapasitas jam kerja. Boleh desimal, misalnya 2.5." },
+  { key:"ongkir_ekspres", header:"Ongkir Ekspres (Rp/unit)", width:24,
+    desc:"Biaya tambahan per unit bila pesanan harus dipercepat lewat jalur ekspres (pengiriman atau bahan kilat). Isi 0 jika tidak pernah pakai ekspres." },
+  { key:"penalti_backorder", header:"Penalti Backorder (Rp/unit)", width:26,
+    desc:"Kerugian per unit bila permintaan tidak terpenuhi tepat waktu dan harus dikirim belakangan (backorder), misalnya diskon, kompensasi, atau pelanggan batal." },
+  { key:"lead_time", header:"Lead Time (hari)", width:18,
+    desc:"Lama dari pesanan masuk sampai produk jadi atau siap dikirim, dalam hari." },
+];
+
+const UMKM_PARAMS = [
+  { label:"Nama UMKM", desc:"Nama usaha Anda. Tampil di laporan PDF." },
+  { label:"Kapasitas Reguler (jam/bulan)", desc:"Total jam kerja normal yang tersedia dalam satu bulan, dihitung dari semua pekerja. Ini batas produksi tanpa lembur." },
+  { label:"Kapasitas Lembur (jam/bulan)", desc:"Jam tambahan maksimum di luar jam normal yang masih bisa dipakai bila permintaan tinggi." },
+  { label:"Biaya Lembur per Jam (Rp)", desc:"Upah tambahan untuk setiap jam lembur. Biasanya lebih mahal daripada jam reguler." },
+];
+
+const ISTILAH = [
+  ["Lembur", "Menambah jam kerja di luar jam normal. Produksi bertambah, tetapi biaya tenaga kerja per jam lebih tinggi."],
+  ["Ekspres", "Mempercepat pemenuhan pesanan dengan biaya tambahan per unit (Ongkir Ekspres)."],
+  ["Backorder", "Permintaan yang belum bisa dipenuhi sekarang dan dikirim belakangan. Ada kerugian per unit (Penalti Backorder)."],
+  ["Lead Time", "Lama pengerjaan dari pesanan masuk sampai produk siap, dalam hari."],
 ];
 
 const SAMPLE = [
@@ -36,7 +58,7 @@ export async function downloadTemplate() {
   // Row 2: Subtitle
   ws.mergeCells("A2:H2");
   const t2 = ws.getCell("A2");
-  t2.value = "Isi data sesuai petunjuk kolom. Jangan ubah nama header.";
+  t2.value = "Isi data sesuai petunjuk kolom. Jangan ubah nama header. Penjelasan tiap kolom ada di sheet \"Keterangan\".";
   t2.font = { italic:true, size:10, color:{argb:"FF6B7280"} };
   t2.alignment = { horizontal:"center" };
   ws.getRow(2).height = 22;
@@ -104,6 +126,44 @@ export async function downloadTemplate() {
       cell.border = thinBorder;
     });
   });
+
+  // Sheet 2: Keterangan (sheet kedua, tidak dibaca oleh readExcel)
+  const ks = wb.addWorksheet("Keterangan");
+  ks.columns = [{ width:34 }, { width:95 }];
+
+  const sectionHeader = (rowNum, text, color) => {
+    ks.mergeCells(`A${rowNum}:B${rowNum}`);
+    const c = ks.getCell(`A${rowNum}`);
+    c.value = text;
+    c.font = { bold:true, size:11, color:{argb:"FFFFFFFF"} };
+    c.fill = { type:"pattern", pattern:"solid", fgColor:{argb:color} };
+    c.alignment = { horizontal:"left", vertical:"middle" };
+    ks.getRow(rowNum).height = 26;
+  };
+  const addRow = (rowNum, a, b) => {
+    const r = ks.getRow(rowNum);
+    r.getCell(1).value = a;
+    r.getCell(1).font = { bold:true, size:10 };
+    r.getCell(2).value = b;
+    r.getCell(2).font = { size:10 };
+    [1, 2].forEach(i => {
+      r.getCell(i).border = thinBorder;
+      r.getCell(i).alignment = { vertical:"top", wrapText:true };
+    });
+    r.height = 34;
+  };
+
+  let kr = 1;
+  sectionHeader(kr++, "KETERANGAN TEMPLATE DATA PERCAMATIKA", "FF1E40AF");
+  kr++;
+  sectionHeader(kr++, "ISTILAH PENTING", "FFD97706");
+  ISTILAH.forEach(([a, b]) => addRow(kr++, a, b));
+  kr++;
+  sectionHeader(kr++, "PARAMETER UMKM (baris 5-8, kolom B)", "FF059669");
+  UMKM_PARAMS.forEach(p => addRow(kr++, p.label, p.desc));
+  kr++;
+  sectionHeader(kr++, "KOLOM DATA PRODUK (mulai baris 11)", "FF3B82F6");
+  COLUMNS.forEach(c => addRow(kr++, c.header, c.desc));
 
   const buffer = await wb.xlsx.writeBuffer();
   const blob = new Blob([buffer], { type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
