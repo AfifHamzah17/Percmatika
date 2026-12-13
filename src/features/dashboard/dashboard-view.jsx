@@ -371,6 +371,19 @@ export default function DashboardView({ isLoading, error, data, onRefresh, dataS
         </div>
       )}
 
+      {!data.isMock && data.peringatan?.length > 0 && (
+        <div className="pm-notice" role="status">
+          <AlertTriangle size={18} strokeWidth={1.75} style={{ flex: "none", marginTop: 1 }} />
+          <div>
+            <b>{data.produkDilewati?.length ? `${data.produkDilewati.length} produk tidak ikut dihitung.` : "Catatan perhitungan."}</b>
+            <ul style={{ margin: "4px 0 0", paddingLeft: 18 }}>
+              {data.peringatan.slice(0, 4).map((w, i) => <li key={i}>{w}</li>)}
+            </ul>
+            {data.peringatan.length > 4 && <span className="pm-help">...dan {data.peringatan.length - 4} catatan lain.</span>}
+          </div>
+        </div>
+      )}
+
       {/* ringkasan: satu pita */}
       <section className="pm-panel pm-panel--raised pm-stats pm-rise" style={{ "--i": 1 }} aria-label="Ringkasan bulan ini">
         <div className="pm-stat pm-stat--lead">

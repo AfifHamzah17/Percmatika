@@ -67,6 +67,7 @@ export default function PenjualanPresenter() {
       availableTahun={model.availableTahun}
       produkList={produkList}
       onAdd={model.addPenjualan}
+      onImport={model.importPenjualan}
       onEdit={model.editPenjualan}
       onDelete={model.removePenjualan}
       onExportExcel={handleExportExcel}

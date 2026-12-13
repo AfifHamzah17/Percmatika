@@ -4,6 +4,7 @@ import { useApp } from "../../context/AppContext";
 import {
   getPenjualan,
   createPenjualan,
+  createPenjualanBulk,
   updatePenjualan,
   deletePenjualan as apiDeletePenjualan,
   getPenjualanExport,
@@ -71,6 +72,28 @@ export function usePenjualanModel() {
     [fetchPenjualan]
   );
 
+  // ── Impor dari Excel (banyak record sekaligus) ──
+  const importPenjualan = useCallback(
+    async (records, { timpa = true } = {}) => {
+      try {
+        const data = await createPenjualanBulk(records, { timpa });
+        const dibuat = data.dibuat ?? data.count ?? records.length;
+        const diperbarui = data.diperbarui ?? 0;
+        toast.success(
+          diperbarui > 0
+            ? `Impor berhasil: ${dibuat} data baru, ${diperbarui} data diperbarui`
+            : `Impor berhasil: ${dibuat} data penjualan ditambahkan`
+        );
+        fetchPenjualan();
+        return data;
+      } catch (err) {
+        toast.error("Gagal impor: " + err.message);
+        throw err;
+      }
+    },
+    [fetchPenjualan]
+  );
+
   // ── Update penjualan ──
   const editPenjualan = useCallback(
     async (docId, record) => {
@@ -126,6 +149,7 @@ export function usePenjualanModel() {
     setFilterProduk,
     availableTahun,
     addPenjualan,
+    importPenjualan,
     editPenjualan,
     removePenjualan,
     fetchPenjualan,

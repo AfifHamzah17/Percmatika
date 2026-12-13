@@ -274,6 +274,8 @@ export function transformApiResponse(raw, targetISO) {
 
   return {
     isMock: false,
+    peringatan: Array.isArray(raw.peringatan) ? raw.peringatan : [],
+    produkDilewati: Array.isArray(raw.produk_dilewati) ? raw.produk_dilewati : [],
     ai: extractAi(raw),
     header: {
       title: "PercaMatika — Rencana Produksi",

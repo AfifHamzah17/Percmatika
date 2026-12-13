@@ -1,9 +1,10 @@
 // src/features/penjualan/penjualan-view.jsx
 import { useState, useMemo, useEffect, useRef } from "react";
-import { Plus, Pencil, Trash2, FileSpreadsheet, FileText, X, Loader2 } from "lucide-react";
+import { Plus, Pencil, Trash2, FileSpreadsheet, FileText, X, Loader2, Upload } from "lucide-react";
 import { BULAN_LABEL } from "./penjualan-model";
 import { PageHeader, EmptyState, Skeleton } from "../../components/ui";
 import ConfirmModal from "../../components/modal/ConfirmModal";
+import ImportPenjualanPanel from "../../components/modal/ImportPenjualanModal";
 import { BULAN_SINGKAT } from "../../lib/kalender";
 import { angka } from "../../lib/format";
 
@@ -48,25 +49,38 @@ function PetaKuilt({ list, tahun }) {
   );
 }
 
-function FormModal({ buka, edit, nilai, setNilai, produkList, saving, onSubmit, onClose, tahunPilihan }) {
+function FormModal({ buka, edit, tab, setTab, nilai, setNilai, produkList, saving, onSubmit, onImport, onClose, tahunPilihan }) {
   const pertama = useRef(null);
   useEffect(() => {
     if (!buka) return;
-    pertama.current?.focus();
+    if (tab === "form") pertama.current?.focus();
     const esc = (e) => { if (e.key === "Escape") onClose(); };
     document.addEventListener("keydown", esc);
     return () => document.removeEventListener("keydown", esc);
-  }, [buka, onClose]);
+  }, [buka, tab, onClose]);
   if (!buka) return null;
   const set = (k) => (e) => setNilai({ ...nilai, [k]: e.target.value });
   return (
     <div className="pm-modal" role="dialog" aria-modal="true" aria-labelledby="fm-judul">
       <div className="pm-modal__scrim" onClick={onClose} />
-      <form className="pm-modal__box" onSubmit={onSubmit} style={{ maxWidth: 440, display: "grid", gap: 16 }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+      <div className="pm-modal__box" style={tab === "excel" && !edit
+        ? { maxWidth: 1000, maxHeight: "88vh", padding: 0, display: "flex", flexDirection: "column", overflow: "hidden" }
+        : { maxWidth: 440, padding: 0 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "20px 24px 12px" }}>
           <h3 id="fm-judul" className="pm-h2">{edit ? "Ubah data penjualan" : "Tambah data penjualan"}</h3>
           <button type="button" className="pm-iconbtn" onClick={onClose} aria-label="Tutup"><X size={19} strokeWidth={1.75} /></button>
         </div>
+        {!edit && (
+          <div className="pm-seg" role="tablist" aria-label="Cara memasukkan data" style={{ margin: "0 24px 12px", alignSelf: "flex-start" }}>
+            {[{ id: "form", label: "Form Input" }, { id: "excel", label: "Upload Excel" }].map(({ id, label }) => (
+              <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>{label}</button>
+            ))}
+          </div>
+        )}
+        {tab === "excel" && !edit ? (
+          <ImportPenjualanPanel produkList={produkList} onImport={onImport} onClose={onClose} />
+        ) : (
+      <form onSubmit={onSubmit} style={{ display: "grid", gap: 16, padding: "4px 24px 24px" }}>
         <div className="pm-field">
           <label className="pm-label" htmlFor="f-produk">Produk</label>
           <select id="f-produk" ref={pertama} className="pm-select" value={nilai.produk} onChange={set("produk")} required>
@@ -97,23 +111,27 @@ function FormModal({ buka, edit, nilai, setNilai, produkList, saving, onSubmit, 
           <button type="submit" className="pm-btn pm-btn--primary" disabled={saving}>{saving ? <><Loader2 size={16} className="pm-spin" />Menyimpan</> : "Simpan"}</button>
         </div>
       </form>
+        )}
+      </div>
     </div>
   );
 }
 
 export default function PenjualanView({
   penjualanList, isLoading, filterTahun, setFilterTahun, filterProduk, setFilterProduk,
-  produkList, onAdd, onEdit, onDelete, onExportExcel, onExportPdf, isExporting,
+  produkList, onAdd, onImport, onEdit, onDelete, onExportExcel, onExportPdf, isExporting,
 }) {
   const sekarang = new Date();
   const [form, setForm] = useState({ buka: false, edit: false, id: null, produk: "", bulan: sekarang.getMonth() + 1, tahun: sekarang.getFullYear(), jumlah: "" });
   const [saving, setSaving] = useState(false);
   const [hapus, setHapus] = useState(null);
+  const [tab, setTab] = useState("form");
   // pilihan tahun tetap (bukan diturunkan dari data terfilter, agar tidak menyempit sendiri)
   const tahunPilihan = Array.from({ length: 6 }, (_, i) => sekarang.getFullYear() - 4 + i);
 
-  const bukaTambah = () => setForm({ buka: true, edit: false, id: null, produk: produkList[0]?.nama ?? "", bulan: sekarang.getMonth() + 1, tahun: filterTahun || sekarang.getFullYear(), jumlah: "" });
-  const bukaUbah = (r) => setForm({ buka: true, edit: true, id: r.id, produk: r.produk_nama, bulan: r.bulan, tahun: r.tahun, jumlah: String(r.jumlah_terjual) });
+  const bukaTambah = () => { setTab("form"); setForm({ buka: true, edit: false, id: null, produk: produkList[0]?.nama ?? "", bulan: sekarang.getMonth() + 1, tahun: filterTahun || sekarang.getFullYear(), jumlah: "" }); };
+  const bukaImpor = () => { setTab("excel"); setForm({ buka: true, edit: false, id: null, produk: produkList[0]?.nama ?? "", bulan: sekarang.getMonth() + 1, tahun: filterTahun || sekarang.getFullYear(), jumlah: "" }); };
+  const bukaUbah = (r) => { setTab("form"); setForm({ buka: true, edit: true, id: r.id, produk: r.produk_nama, bulan: r.bulan, tahun: r.tahun, jumlah: String(r.jumlah_terjual) }); };
   const tutup = () => setForm((f) => ({ ...f, buka: false }));
 
   const simpan = async (e) => {
@@ -129,8 +147,9 @@ export default function PenjualanView({
 
   const Aksi = (
     <>
-      <button type="button" className="pm-btn pm-btn--ghost pm-btn--sm" onClick={onExportExcel} disabled={isExporting}><FileSpreadsheet size={15} strokeWidth={1.75} />Excel</button>
-      <button type="button" className="pm-btn pm-btn--ghost pm-btn--sm" onClick={onExportPdf} disabled={isExporting}><FileText size={15} strokeWidth={1.75} />PDF</button>
+      <button type="button" className="pm-btn pm-btn--ink" onClick={bukaImpor}><Upload size={16} strokeWidth={1.75} />Impor dari Excel</button>
+      <button type="button" className="pm-btn pm-btn--ghost pm-btn--sm" onClick={onExportExcel} disabled={isExporting} title="Ekspor data ke Excel"><FileSpreadsheet size={15} strokeWidth={1.75} />Excel</button>
+      <button type="button" className="pm-btn pm-btn--ghost pm-btn--sm" onClick={onExportPdf} disabled={isExporting} title="Ekspor data ke PDF"><FileText size={15} strokeWidth={1.75} />PDF</button>
       <button type="button" className="pm-btn pm-btn--primary" onClick={bukaTambah}><Plus size={16} strokeWidth={1.75} />Tambah data</button>
     </>
   );
@@ -162,7 +181,10 @@ export default function PenjualanView({
         <div className="pm-stack"><Skeleton h={160} r="18px" /><Skeleton h={300} r="18px" /></div>
       ) : penjualanList.length === 0 ? (
         <EmptyState judul="Belum ada data penjualan" isi="Tambahkan unit terjual tiap bulan. Mulailah dari bulan-bulan terakhir; sistem butuh riwayat untuk memprakirakan permintaan."
-          aksi={<button type="button" className="pm-btn pm-btn--primary pm-btn--lg" onClick={bukaTambah}>Tambah data pertama</button>} />
+          aksi={<div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "center" }}>
+            <button type="button" className="pm-btn pm-btn--primary pm-btn--lg" onClick={bukaTambah}>Tambah data pertama</button>
+            <button type="button" className="pm-btn pm-btn--ghost pm-btn--lg" onClick={bukaImpor}>Impor dari Excel</button>
+          </div>} />
       ) : (
         <>
           {filterTahun && <PetaKuilt list={penjualanList} tahun={filterTahun} />}
@@ -192,7 +214,7 @@ export default function PenjualanView({
         </>
       )}
 
-      <FormModal buka={form.buka} edit={form.edit} nilai={form} setNilai={(n) => setForm({ ...n, buka: true })} produkList={produkList} saving={saving} onSubmit={simpan} onClose={tutup} tahunPilihan={tahunPilihan} />
+      <FormModal buka={form.buka} edit={form.edit} tab={tab} setTab={setTab} onImport={onImport} nilai={form} setNilai={(n) => setForm({ ...n, buka: true })} produkList={produkList} saving={saving} onSubmit={simpan} onClose={tutup} tahunPilihan={tahunPilihan} />
       <ConfirmModal isOpen={!!hapus} title="Hapus data penjualan"
         message={hapus ? `Hapus ${hapus.produk_nama} bulan ${BULAN_LABEL[hapus.bulan]} ${hapus.tahun}? Tindakan ini tidak bisa dibatalkan.` : ""}
         onCancel={() => setHapus(null)} onConfirm={async () => { const r = hapus; setHapus(null); await onDelete(r.id); }} />

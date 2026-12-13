@@ -130,9 +130,9 @@ export async function createPenjualan(record) {
   return _request("POST", "/penjualan", record);
 }
 
-// POST /api/penjualan (bulk — array of records)
-export async function createPenjualanBulk(records) {
-  return _request("POST", "/penjualan", { records });
+// POST /api/penjualan (bulk — array of records). timpa=true: sel yang sudah ada diperbarui, bukan ditolak (409).
+export async function createPenjualanBulk(records, { timpa = false } = {}) {
+  return _request("POST", "/penjualan", { records, timpa });
 }
 
 // PUT /api/penjualan/<docId>
